@@ -1,59 +1,35 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { fetchUsers } from "@/app/(auth)/actions/fetchUsers";
-import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useUser } from "@clerk/nextjs";
 
-function LayoutProvider({
-  children,
-}: {
+type Props = {
   children: React.ReactNode;
-}) {
+};
+
+export default function LayoutProvider({ children }: Props) {
   const pathname = usePathname();
-  const isPublicRoute = ["sign-in", "sign-up"].includes(
-    pathname.split("/")[1]
-  );
-
-  const getNavbar = () => {
-    if (isPublicRoute) return null;
-    return <Navbar />;
-  };
-
-  const getFooter = () => {
-    if (isPublicRoute) return null;
-    return <Footer />;
-  };
-
-  const getContent = () => {
-    if (isPublicRoute) return null;
-    return <>{children}</>;
-  };
-
-  const getCurrentUser = async () => {
-    try {
-      const response: any = await fetchUsers();
-      if (response.error)
-        throw new Error(response.error.message);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      return;
-    }
-  };
+  const { user, isLoaded, isSignedIn } = useUser();
 
   useEffect(() => {
-    if (!isPublicRoute) getCurrentUser();
-  }, []);
+    if (isLoaded) {
+      console.log("LayoutProvider loaded:", {
+        path: pathname,
+        userId: user?.id,
+        signedIn: isSignedIn,
+      });
+    }
+  }, [pathname, isLoaded, isSignedIn, user]);
 
   return (
-    <div className="min-h-screen bg-secondary flex flexCol justify-between">
-      {getNavbar()}
-      {getContent()}
-      {getFooter()}
-    </div>
+    <>
+      {/* Show Navbar/Footers except on auth screens */}
+      {!pathname.startsWith("/sign-in") && <Navbar />}
+      <main>{children}</main>
+      {!pathname.startsWith("/sign-in") && <Footer />}
+    </>
   );
 }
-
-export default LayoutProvider;

@@ -10,8 +10,8 @@ const raleway = Raleway({
 });
 
 export const metadata: Metadata = {
-  title: "CodeQuiz",
-  description: "Weekly quiz question for developers",
+  title: "Brain Bytes 🧠",
+  description: "Quiz for Symposiom",
 };
 
 export default function RootLayout({
@@ -22,9 +22,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body
-          className={`${raleway.className} min-h-screen`}
-        >
+        <body className={`${raleway.className} min-h-screen`}>
           <LayoutProvider>{children}</LayoutProvider>
         </body>
       </html>
