@@ -41,14 +41,7 @@ export async function GET(req: NextRequest) {
 // --- POST handler for submitting quiz result ---
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const {
-    userId,
-    quizScore,
-    correctAnswers,
-    wrongAnswers,
-    terminated,
-    reason,
-  } = body;
+  const { userId, quizScore, correctAnswers, wrongAnswers, terminated, reason } = body;
 
   if (!userId) {
     return NextResponse.json({ error: "No userId provided" }, { status: 400 });
