@@ -1,5 +1,6 @@
 import StatCard from "@/components/StatCard";
 import { fetchUsers } from "../(auth)/actions/fetchUsers";
+export const dynamic = "force-dynamic";
 
 const page = async () => {
   const currentUser = await fetchUsers();
@@ -11,21 +12,15 @@ const page = async () => {
       <div className="max-w-[1500px] mx-auto w-[90%] grid sm:grid-cols-3 gap-10 justify-center">
         <StatCard
           title="Total Points"
-          value={
-            currentUser?.data?.quizResults[0].quizScore
-          }
+          value={currentUser?.data?.quizResults[0].quizScore}
         />
         <StatCard
           title="Correct Answers"
-          value={
-            currentUser?.data?.quizResults[0].correctAnswers
-          }
+          value={currentUser?.data?.quizResults[0].correctAnswers}
         />
         <StatCard
           title="Wrong Answers"
-          value={
-            currentUser?.data?.quizResults[0].wrongAnswers
-          }
+          value={currentUser?.data?.quizResults[0].wrongAnswers}
         />
       </div>
     </div>
