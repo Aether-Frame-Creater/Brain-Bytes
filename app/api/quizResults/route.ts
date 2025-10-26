@@ -14,7 +14,6 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // Check if there's already a quizResult for this user
     const existingUser = await prisma.user.findUnique({
       where: { id: userId },
       include: { quizResults: true },
@@ -27,7 +26,6 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Only allow one quiz attempt!
     const canAttempt = !existingUser.quizResults.length;
 
     return NextResponse.json({ canAttempt });
@@ -43,13 +41,20 @@ export async function GET(req: NextRequest) {
 // --- POST handler for submitting quiz result ---
 export async function POST(req: NextRequest) {
   const body = await req.json();
-  const { userId, quizScore, correctAnswers, wrongAnswers } = body;
+  const { userId, quizScore, correctAnswers, wrongAnswers, terminated, reason } = body;
 
   if (!userId) {
     return NextResponse.json({ error: "No userId provided" }, { status: 400 });
   }
 
   try {
+    // Update user to mark as having attempted
+    await prisma.user.update({
+      where: { id: userId },
+      data: { hasAttempted: true },
+    });
+
+    // Check if user has existing quiz results
     let existingUser = await prisma.user.findUnique({
       where: { id: userId },
       include: { quizResults: true },
@@ -67,6 +72,8 @@ export async function POST(req: NextRequest) {
           correctAnswers:
             existingUser.quizResults[0].correctAnswers + correctAnswers,
           wrongAnswers: existingUser.quizResults[0].wrongAnswers + wrongAnswers,
+          terminated: terminated || false,
+          terminationReason: reason || null,
         },
       });
       return NextResponse.json({ updatedUserStats });
@@ -74,11 +81,14 @@ export async function POST(req: NextRequest) {
       const newUser = await prisma.user.update({
         where: { id: userId },
         data: {
+          hasAttempted: true, // redundant but explicit
           quizResults: {
             create: {
               quizScore: quizScore,
               correctAnswers: correctAnswers,
               wrongAnswers: wrongAnswers,
+              terminated: terminated || false,
+              terminationReason: reason || null,
             },
           },
         },
