@@ -1,105 +1,51 @@
-import { NextRequest, NextResponse } from "next/server";
+"use server";
 import { prisma } from "@/lib/prisma";
+import { currentUser } from "@clerk/nextjs/server";
 
-// --- GET handler for quiz eligibility check ---
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId");
-
-  if (!userId) {
-    return NextResponse.json(
-      { canAttempt: false, error: "No userId provided" },
-      { status: 400 }
-    );
-  }
-
+export const fetchUsers = async () => {
   try {
-    const existingUser = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { quizResults: true },
-    });
+    const clerkUser = await currentUser();
 
-    if (!existingUser) {
-      return NextResponse.json(
-        { canAttempt: false, error: "User not found" },
-        { status: 404 }
-      );
+    if (!clerkUser || !clerkUser.id) {
+      throw new Error("No authenticated user found");
     }
 
-    const canAttempt = !existingUser.quizResults.length;
-
-    return NextResponse.json({ canAttempt });
-  } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { canAttempt: false, error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
-
-// --- POST handler for submitting quiz result ---
-export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const { userId, quizScore, correctAnswers, wrongAnswers, terminated, reason } = body;
-
-  if (!userId) {
-    return NextResponse.json({ error: "No userId provided" }, { status: 400 });
-  }
-
-  try {
-    // Update user to mark as having attempted
-    await prisma.user.update({
-      where: { id: userId },
-      data: { hasAttempted: true },
+    let mongoUser = await prisma.user.findUnique({
+      where: {
+        clerkUserId: clerkUser.id,
+      },
     });
 
-    // Check if user has existing quiz results
-    let existingUser = await prisma.user.findUnique({
-      where: { id: userId },
-      include: { quizResults: true },
-    });
+    if (!mongoUser) {
+      const username =
+        clerkUser.username ??
+        `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim();
+      const newUser = {
+        clerkUserId: clerkUser.id,
+        username,
+        email: clerkUser.emailAddresses?.[0]?.emailAddress ?? "",
+        profilePic: clerkUser.imageUrl ?? null,
+      };
 
-    if (
-      existingUser &&
-      existingUser.quizResults &&
-      existingUser.quizResults.length > 0
-    ) {
-      const updatedUserStats = await prisma.quizResult.update({
-        where: { id: existingUser.quizResults[0].id },
-        data: {
-          quizScore: existingUser.quizResults[0].quizScore + quizScore,
-          correctAnswers:
-            existingUser.quizResults[0].correctAnswers + correctAnswers,
-          wrongAnswers: existingUser.quizResults[0].wrongAnswers + wrongAnswers,
-          terminated: terminated || false,
-          terminationReason: reason || null,
-        },
+      mongoUser = await prisma.user.create({
+        data: newUser,
       });
-      return NextResponse.json({ updatedUserStats });
-    } else {
-      const newUser = await prisma.user.update({
-        where: { id: userId },
-        data: {
-          hasAttempted: true, // redundant but explicit
-          quizResults: {
-            create: {
-              quizScore: quizScore,
-              correctAnswers: correctAnswers,
-              wrongAnswers: wrongAnswers,
-              terminated: terminated || false,
-              terminationReason: reason || null,
-            },
-          },
-        },
-      });
-      return NextResponse.json({ newUser });
     }
+
+    const quizResults = await prisma.quizResult.findMany({
+      where: {
+        userId: mongoUser.id,
+      },
+    });
+
+    return {
+      data: {
+        user: mongoUser,
+        quizResults,
+      },
+    };
   } catch (error) {
-    console.error(error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    console.error("fetchUsers error:", error);
+    throw new Error("Failed to fetch or create user");
   }
-}
+};
