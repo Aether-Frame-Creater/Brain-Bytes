@@ -5,27 +5,32 @@ import { currentUser } from "@clerk/nextjs/server";
 export const fetchUsers = async () => {
   try {
     const clerkUser = await currentUser();
-    let mongoUser = null;
-    mongoUser = await prisma.user.findUnique({
+    if (!clerkUser) {
+      console.log("No clerk user found");
+      return null;
+    }
+    console.log("Clerk user:", clerkUser.id);
+
+    let mongoUser = await prisma.user.findUnique({
       where: {
-        clerkUserId: clerkUser?.id,
+        clerkUserId: clerkUser.id,
       },
     });
+    console.log("Mongo user:", mongoUser);
 
     if (!mongoUser) {
-      let username = clerkUser?.username;
-      if (!username) {
-        username = clerkUser?.firstName + " " + clerkUser?.lastName;
-      }
-      const newUser: any = {
-        clerkUserId: clerkUser?.id,
+      let username =
+        clerkUser.username || `${clerkUser.firstName} ${clerkUser.lastName}`;
+      const newUser = {
+        clerkUserId: clerkUser.id,
         username,
-        email: clerkUser?.emailAddresses[0].emailAddress,
-        profilePic: clerkUser?.imageUrl,
+        email: clerkUser.emailAddresses?.[0]?.emailAddress,
+        profilePic: clerkUser.imageUrl,
       };
       mongoUser = await prisma.user.create({
         data: newUser,
       });
+      console.log("Created new user in MongoDB:", mongoUser);
     }
 
     const quizResults = await prisma.quizResult.findMany({
@@ -33,6 +38,7 @@ export const fetchUsers = async () => {
         userId: mongoUser.id,
       },
     });
+    console.log("Quiz results:", quizResults);
 
     return {
       data: {
@@ -41,6 +47,7 @@ export const fetchUsers = async () => {
       },
     };
   } catch (error) {
-    console.log(error);
+    console.error("Error in fetchUsers:", error);
   }
+  return null;
 };
