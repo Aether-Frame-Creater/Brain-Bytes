@@ -23,7 +23,7 @@ const UserMenu = () => {
       <div className="relative">
         <CgMenuGridO />
         {openUserMenu && (
-          <ul className="absolute bg-primary z-[99] top-7 sm:left-[-60px] left-[-80px] p-3 text-white rounded-md text-center">
+          <ul className="absolute bg-primary z-99 top-7 sm:left-[-60px] left-[-80px] p-3 text-white rounded-md text-center">
             {links.map((link, index) => (
               <Link
                 key={index}
